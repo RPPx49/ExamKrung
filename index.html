@@ -6,6 +6,7 @@
     <title>ระบบข้อสอบออนไลน์</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <style>
@@ -154,7 +155,12 @@
                     </div>
                 </div>
             </div>
-
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-gray-800">ผลการสอบ</h3>
+                <button onclick="exportToExcel()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm">
+                    📊 ส่งออก Excel
+                </button>
+            </div>
             <!-- Exam Results Table -->
             <div class="bg-white rounded-xl shadow-xl p-8">
                 <h3 class="text-xl font-bold text-gray-800 mb-6">ผลการสอบ</h3>
@@ -830,7 +836,52 @@ function updateDetailedStats(results) {
             }
         });
     }
+    function exportToExcel() {
+    database.ref('examResults').once('value')
+        .then((snapshot) => {
+            const results = [];
+            snapshot.forEach((child) => {
+                results.push({
+                    key: child.key,
+                    ...child.val()
+                });
+            });
 
+            // สร้างข้อมูลสำหรับ Excel
+            const excelData = [];
+            
+            // สร้างหัวตาราง
+            const headers = ['ผู้เข้าสอบ'];
+            for (let i = 1; i <= 10; i++) {
+                headers.push(`ข้อ ${i}`);
+            }
+            excelData.push(headers);
+
+            // เพิ่มข้อมูลแต่ละคน
+            results.forEach(result => {
+                const row = [result.name];
+                questions.forEach((q, index) => {
+                    const userAnswer = result.answers?.[q.id];
+                    const isCorrect = userAnswer === q.correct;
+                    row.push(isCorrect ? 1 : 0);
+                });
+                excelData.push(row);
+            });
+
+            // สร้างไฟล์ Excel
+            const ws = XLSX.utils.aoa_to_sheet(excelData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "ผลการสอบ");
+
+            // ดาวน์โหลดไฟล์
+            const fileName = `ผลการสอบ_${new Date().toLocaleDateString('th-TH')}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+        })
+        .catch((error) => {
+            console.error('Error exporting to Excel:', error);
+            alert('เกิดข้อผิดพลาดในการส่งออกไฟล์');
+        });
+}
     // Modify your existing loadDashboardData function
     function loadDashboardData() {
         database.ref('examResults').once('value')
