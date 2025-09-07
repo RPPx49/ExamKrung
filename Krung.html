@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบข้อสอบออนไลน์</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .question-card { transition: all 0.3s ease; }
+        .question-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg border-b-4 border-blue-500">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <h1 class="text-2xl font-bold text-blue-600">📚 ระบบข้อสอบออนไลน์</h1>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="adminBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition duration-200">
+                        👨‍💼 Admin Login
+                    </button>
+                    <div id="adminControls" class="hidden space-x-2">
+                        <button id="dashboardBtn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition duration-200">
+                            📊 Dashboard
+                        </button>
+                        <button id="logoutBtn" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition duration-200">
+                            🚪 Logout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="max-w-4xl mx-auto p-6">
+        <!-- Student Login Form -->
+        <div id="studentLogin" class="fade-in">
+            <div class="bg-white rounded-xl shadow-xl p-8 mb-6">
+                <div class="text-center mb-8">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-2">ยินดีต้อนรับสู่การสอบ</h2>
+                    <p class="text-gray-600">กรุณากรอกข้อมูลของท่านก่อนเริ่มทำข้อสอบ</p>
+                </div>
+                <div class="max-w-md mx-auto">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-medium mb-2">ชื่อ-นามสกุล *</label>
+                        <input type="text" id="studentName" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="กรอกชื่อ-นามสกุล" required>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-gray-700 text-sm font-medium mb-2">รหัสนักศึกษา (ถ้ามี)</label>
+                        <input type="text" id="studentId" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="กรอกรหัสนักศึกษา (ไม่บังคับ)">
+                    </div>
+                    <button id="startExamBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg transition duration-200 transform hover:scale-105">
+                        🚀 เริ่มทำข้อสอบ
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Login Modal -->
+        <div id="adminModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+            <div class="bg-white rounded-xl p-8 max-w-md w-full mx-4">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6 text-center">Admin Login</h3>
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-medium mb-2">Username</label>
+                    <input type="text" id="adminUsername" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-gray-700 text-sm font-medium mb-2">Password</label>
+                    <input type="password" id="adminPassword" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <div class="flex space-x-4">
+                    <button id="adminLoginBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg transition duration-200">
+                        เข้าสู่ระบบ
+                    </button>
+                    <button id="cancelAdminBtn" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-medium py-3 px-6 rounded-lg transition duration-200">
+                        ยกเลิก
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exam Interface -->
+        <div id="examInterface" class="hidden fade-in">
+            <div class="bg-white rounded-xl shadow-xl p-8">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">แบบทดสอบ</h2>
+                    <div class="text-right">
+                        <div class="text-sm text-gray-600">ผู้สอบ: <span id="examinerName" class="font-medium"></span></div>
+                        <div class="text-sm text-gray-600">รหัส: <span id="examinerCode" class="font-medium"></span></div>
+                    </div>
+                </div>
+                
+                <div id="questionsContainer" class="space-y-6">
+                    <!-- Questions will be loaded here -->
+                </div>
+                
+                <div class="mt-8 text-center">
+                    <button id="submitExamBtn" class="bg-green-600 hover:bg-green-700 text-white font-medium py-3 px-8 rounded-lg transition duration-200 transform hover:scale-105">
+                        ✅ ส่งข้อสอบ
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Dashboard -->
+        <div id="adminDashboard" class="hidden fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 rounded-full bg-blue-100 text-blue-600">
+                            👥
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">ผู้เข้าสอบทั้งหมด</p>
+                            <p id="totalExaminees" class="text-2xl font-bold text-gray-900">0</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 rounded-full bg-green-100 text-green-600">
+                            📊
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">คะแนนเฉลี่ย</p>
+                            <p id="averageScore" class="text-2xl font-bold text-gray-900">0</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 rounded-full bg-yellow-100 text-yellow-600">
+                            🏆
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">คะแนนสูงสุด</p>
+                            <p id="highestScore" class="text-2xl font-bold text-gray-900">0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Exam Results Table -->
+            <div class="bg-white rounded-xl shadow-xl p-8">
+                <h3 class="text-xl font-bold text-gray-800 mb-6">ผลการสอบ</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ชื่อ-นามสกุล</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รหัสนักศึกษา</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">คะแนน</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">เวลาที่ส่ง</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รายละเอียด</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Results will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 mt-12">
+                <!-- Score Distribution Chart -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">การกระจายของคะแนน</h3>
+                    <canvas id="scoreDistributionChart"></canvas>
+                </div>
+                
+                <!-- Question Analysis Chart -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">อัตราการตอบถูกรายข้อ</h3>
+                    <canvas id="questionAnalysisChart"></canvas>
+                </div>
+
+                <!-- Detailed Stats -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">สถิติเพิ่มเติม</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="border rounded-lg p-4">
+                            <p class="text-sm text-gray-600">ส่งข้อสอบวันนี้</p>
+                            <p id="todayExams" class="text-2xl font-bold text-blue-600">0</p>
+                        </div>
+                        <div class="border rounded-lg p-4">
+                            <p class="text-sm text-gray-600">คะแนนเฉลี่ยวันนี้</p>
+                            <p id="todayAverage" class="text-2xl font-bold text-green-600">0</p>
+                        </div>
+                        <div class="border rounded-lg p-4">
+                            <p class="text-sm text-gray-600">จำนวนผู้สอบผ่าน (≥60%)</p>
+                            <p id="passCount" class="text-2xl font-bold text-emerald-600">0</p>
+                        </div>
+                        <div class="border rounded-lg p-4">
+                            <p class="text-sm text-gray-600">อัตราการสอบผ่าน</p>
+                            <p id="passRate" class="text-2xl font-bold text-indigo-600">0%</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Time Analysis -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">ช่วงเวลาการทำข้อสอบ</h3>
+                    <canvas id="timeAnalysisChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Result Modal -->
+        <div id="resultModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+            <div class="bg-white rounded-xl p-8 max-w-md w-full mx-4">
+                <div class="text-center">
+                    <div class="text-6xl mb-4">🎉</div>
+                    <h3 class="text-2xl font-bold text-gray-800 mb-4">ผลการสอบ</h3>
+                    <div class="text-4xl font-bold text-blue-600 mb-2" id="finalScore">0/10</div>
+                    <p class="text-gray-600 mb-6">ขอบคุณที่เข้าร่วมการสอบ</p>
+                    <button id="closeResultBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg transition duration-200">
+                        ปิด
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <!-- Answer Details Modal -->
+        <div id="answerDetailsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+            <div class="bg-white rounded-xl max-w-3xl w-full mx-4 overflow-hidden">
+                <div class="p-8">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-6">รายละเอียดผลการสอบ</h3>
+                </div>
+                <div id="answerDetailsContent" class="px-8 pb-8 max-h-[60vh] overflow-y-auto">
+                    <!-- Content will be loaded here -->
+                </div>
+                <div class="bg-gray-50 px-8 py-4 flex justify-end">
+                    <button onclick="closeAnswerDetailsModal()" class="bg-gray-500 hover:bg-gray-700 text-white font-medium py-3 px-6 rounded-lg transition duration-200">
+                        ปิด
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Add after the stats cards in adminDashboard div -->
+
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDAokCgs3B9Kgvj4a2hP8eB1lkR4ECtQro",
+            authDomain: "krungexam.firebaseapp.com",
+            databaseURL: "https://krungexam-default-rtdb.firebaseio.com",
+            projectId: "krungexam",
+            storageBucket: "krungexam.firebasestorage.app",
+            messagingSenderId: "899420513959",
+            appId: "1:899420513959:web:c03ae932bd75a7f9e79d82",
+            measurementId: "G-29LRWWGVEL"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // Questions and Answers
+        const questions = [
+            {
+                id: 1,
+                question: "ข้อใด ไม่ใช่ องค์ประกอบที่สำคัญในการเขียนโปรแกรมตามสาระการเรียนรู้ที่กำหนด?",
+                options: [
+                    "ตัวแปร (Variable)",
+                    "การวนซ้ำ (Loop)",
+                    "การตรวจสอบเงื่อนไข (Condition)",
+                    "การตกแต่งตัวอักษร (Text Decoration)"
+                ],
+                correct: 3
+            },
+            {
+                id: 2,
+                question: "เหตุใดการตรวจหาข้อผิดพลาดจากโปรแกรมของผู้อื่นจึงช่วยพัฒนาทักษะการเขียนโปรแกรมของผู้เรียนได้ดีที่สุด?",
+                options: [
+                    "เพราะช่วยให้ผู้เรียนจำคำสั่งโปรแกรมได้แม่นยำ",
+                    "เพราะช่วยให้ผู้เรียนสามารถเข้าใจโครงสร้างและหาสาเหตุของปัญหาได้",
+                    "เพราะช่วยให้ผู้เรียนทำงานเสร็จได้เร็วขึ้นโดยไม่ต้องทดสอบ",
+                    "เพราะช่วยให้ผู้เรียนออกแบบเกมได้หลากหลายมากขึ้น"
+                ],
+                correct: 1
+            },
+            {
+                id: 3,
+                question: "เพราะเหตุใดการใช้ผังงานจึงช่วยให้นักเรียนเข้าใจโครงสร้างของโปรแกรมได้ดียิ่งขึ้น?",
+                options: [
+                    "เพราะผังงานทำให้จำคำสั่งโปรแกรมได้แม่นยำ",
+                    "เพราะผังงานช่วยให้เขียนโค้ดได้รวดเร็วโดยไม่ต้องทดสอบ",
+                    "เพราะผังงานช่วยให้เห็นลำดับขั้นตอนและเงื่อนไขของการทำงานชัดเจน",
+                    "เพราะผังงานใช้แทนโปรแกรมจริงได้ทันที"
+                ],
+                correct: 2
+            },
+            {
+                id: 4,
+                question: "หากครูให้โจทย์ว่า \"เขียนผังงานหาค่าผลบวกของเลข 1 ถึง 10\" ขั้นตอนใดควรใช้ในผังงานเพื่อทำให้ได้ผลลัพธ์ที่ถูกต้อง?",
+                options: [
+                    "การใช้การวนซ้ำเพื่อบวกค่าทีละขั้นจนถึง 10",
+                    "การใช้ตัวแปรและการตรวจสอบเงื่อนไข",
+                    "การใช้คำสั่งพิมพ์ผลลัพธ์โดยตรงโดยไม่คำนวณ",
+                    "การใช้การสุ่มตัวเลขแล้วหาผลบวก"
+                ],
+                correct: 0
+            },
+            {
+                id: 5,
+                question: "นักเรียนต้องการค้นหาข้อมูลเกี่ยวกับ \"พลังงานทดแทน\" วิธีใดช่วยให้ได้ข้อมูลที่ตรงตามความต้องการและเชื่อถือได้มากที่สุด?",
+                options: [
+                    "พิมพ์คำว่า \"พลังงานทดแทน\" แล้วคลิกผลลัพธ์แรก",
+                    "ใช้ตัวดำเนินการ AND และเลือกเว็บไซต์ที่น่าเชื่อถือ",
+                    "ใช้คำค้นเดิมแล้วเลือกข้อมูลจากเว็บไซต์ใดก็ได้",
+                    "คัดลอกข้อความจากเว็บไซต์เดียวโดยไม่ตรวจสอบ"
+                ],
+                correct: 1
+            },
+            {
+                id: 6,
+                question: "นักเรียนค้นหาเรื่อง \"การอนุรักษ์ป่าไม้\" แล้วพบผลลัพธ์ 3 เว็บไซต์ ได้แก่ A, B, และ C โดย A เป็นเว็บไซต์ราชการ, B เป็นบล็อกส่วนตัว, C เป็นเว็บไซต์ข่าวออนไลน์ นักเรียนควรเรียงความน่าเชื่อถือของข้อมูลจากมากไปน้อยอย่างไร?",
+                options: [
+                    "B → C → A",
+                    "C → A → B",
+                    "A → C → B",
+                    "A → B → C"
+                ],
+                correct: 2
+            },
+            {
+                id: 7,
+                question: "หลังจากค้นหาและเรียบเรียงข้อมูลเกี่ยวกับ \"โครงการปลูกหญ้าแฝก\" นักเรียนพบว่าข้อมูลบางส่วนขัดแย้งกัน นักเรียนควรประเมินข้อมูลอย่างไรเพื่อสรุปสาระสำคัญได้ถูกต้อง?",
+                options: [
+                    "เลือกข้อมูลที่ตรงกับความเข้าใจเดิมของตัวเอง",
+                    "สรุปโดยคัดลอกข้อความจากเว็บไซต์เดียว",
+                    "ใช้ข้อมูลที่พบมากที่สุดโดยไม่สนความน่าเชื่อถือ",
+                    "ประเมินความน่าเชื่อถือของแหล่งข้อมูล และเปรียบเทียบกับแหล่งข้อมูลหลายๆแหล่ง"
+                ],
+                correct: 3
+            },
+            {
+                id: 8,
+                question: "เหตุใดการตั้งรหัสผ่านที่รัดกุมและกำหนดสิทธิ์การเข้าถึงจึงสำคัญในการใช้อินเทอร์เน็ต?",
+                options: [
+                    "เพื่อให้สามารถใช้รหัสผ่านเดียวกับทุกเว็บไซต์ได้",
+                    "เพื่อป้องกันไม่ให้บุคคลอื่นเข้าถึงข้อมูลส่วนตัวและลดความเสี่ยงจากมัลแวร์",
+                    "เพื่อให้ติดตั้งซอฟต์แวร์ใดก็ได้โดยไม่ถูกบล็อก",
+                    "เพื่อให้แชร์ข้อมูลกับทุกคนได้สะดวก"
+                ],
+                correct: 1
+            },
+            {
+                id: 9,
+                question: "นักเรียนได้รับโจทย์ให้ออกแบบสื่อประชาสัมพันธ์ เช่น โปสเตอร์ หรือ Infographic เพื่อแนะนำเพื่อน ๆ เกี่ยวกับ การตั้งรหัสผ่านและการกำหนดสิทธิ์การเข้าถึงอย่างปลอดภัย นักเรียนควรทำอย่างไรให้เพื่อนเข้าใจง่ายและจำได้ดี?",
+                options: [
+                    "ใช้ตัวอักษรเล็ก ๆ และเขียนเป็นข้อความยาว ๆ",
+                    "ใส่ข้อความยาก ๆ และใช้คำศัพท์เทคนิคทั้งหมด",
+                    "ใช้ภาพประกอบ สีสันสวยงาม และยกตัวอย่างรหัสผ่านที่ปลอดภัย",
+                    "พิมพ์ข้อความเดียวกับในตำราโดยไม่ตกแต่ง"
+                ],
+                correct: 2
+            },
+            {
+                id: 10,
+                question: "นักเรียนได้รับโจทย์ให้ออกแบบ แผนการป้องกันมัลแวร์ สำหรับคอมพิวเตอร์ของห้องเรียนโดยมีเพื่อนร่วมทีม นักเรียนควรทำอย่างไรเพื่อให้แผนนี้ใช้งานได้จริงและปลอดภัย?",
+                options: [
+                    "ร่วมกันวิเคราะห์ความเสี่ยง เลือกซอฟต์แวร์ป้องกัน ตรวจสอบไฟล์ และสร้างขั้นตอนปฏิบัติที่ชัดเจน",
+                    "แบ่งงานให้แต่ละคนเขียนแผนโดยไม่ปรึกษากัน",
+                    "ใช้แผนของห้องเรียนอื่นโดยไม่ปรับให้เหมาะสมกับเครื่องคอมพิวเตอร์ของตัวเอง",
+                    "ปิดระบบรักษาความปลอดภัยเพื่อให้ทุกโปรแกรมทำงานได้"
+                ],
+                correct: 0
+            }
+        ];
+
+        // Global variables
+        let isAdmin = false;
+        let currentStudent = null;
+        let studentAnswers = {};
+
+        // DOM Elements
+        const studentLogin = document.getElementById('studentLogin');
+        const examInterface = document.getElementById('examInterface');
+        const adminDashboard = document.getElementById('adminDashboard');
+        const adminModal = document.getElementById('adminModal');
+        const resultModal = document.getElementById('resultModal');
+        const adminControls = document.getElementById('adminControls');
+
+        // Event Listeners
+        document.getElementById('adminBtn').addEventListener('click', showAdminModal);
+        document.getElementById('cancelAdminBtn').addEventListener('click', hideAdminModal);
+        document.getElementById('adminLoginBtn').addEventListener('click', adminLogin);
+        document.getElementById('startExamBtn').addEventListener('click', startExam);
+        document.getElementById('submitExamBtn').addEventListener('click', submitExam);
+        document.getElementById('closeResultBtn').addEventListener('click', closeResult);
+        document.getElementById('dashboardBtn').addEventListener('click', showDashboard);
+        document.getElementById('logoutBtn').addEventListener('click', logout);
+
+        // Functions
+        function showAdminModal() {
+            adminModal.classList.remove('hidden');
+            adminModal.classList.add('flex');
+        }
+
+        function hideAdminModal() {
+            adminModal.classList.add('hidden');
+            adminModal.classList.remove('flex');
+            document.getElementById('adminUsername').value = '';
+            document.getElementById('adminPassword').value = '';
+        }
+
+        function adminLogin() {
+            const username = document.getElementById('adminUsername').value;
+            const password = document.getElementById('adminPassword').value;
+
+            if (username === 'RPPx' && password === '1234') {
+                isAdmin = true;
+                hideAdminModal();
+                document.getElementById('adminBtn').classList.add('hidden');
+                adminControls.classList.remove('hidden');
+                showDashboard();
+            } else {
+                alert('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+            }
+        }
+
+        function logout() {
+            isAdmin = false;
+            document.getElementById('adminBtn').classList.remove('hidden');
+            adminControls.classList.add('hidden');
+            adminDashboard.classList.add('hidden');
+            studentLogin.classList.remove('hidden');
+        }
+
+        function startExam() {
+            const name = document.getElementById('studentName').value.trim();
+            const studentId = document.getElementById('studentId').value.trim();
+
+            if (!name) {
+                alert('กรุณากรอกชื่อ-นามสกุล');
+                return;
+            }
+
+            currentStudent = {
+                name: name,
+                studentId: studentId || 'ไม่ระบุ',
+                startTime: new Date().toISOString()
+            };
+
+            document.getElementById('examinerName').textContent = name;
+            document.getElementById('examinerCode').textContent = studentId || 'ไม่ระบุ';
+
+            studentLogin.classList.add('hidden');
+            examInterface.classList.remove('hidden');
+            loadQuestions();
+        }
+
+        function loadQuestions() {
+            const container = document.getElementById('questionsContainer');
+            container.innerHTML = '';
+
+            questions.forEach((q, index) => {
+                const questionDiv = document.createElement('div');
+                questionDiv.className = 'question-card bg-gray-50 rounded-lg p-6 border border-gray-200';
+                
+                questionDiv.innerHTML = `
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">${index + 1}. ${q.question}</h3>
+                    <div class="space-y-3">
+                        ${q.options.map((option, optIndex) => `
+                            <label class="flex items-center p-3 bg-white rounded-lg border border-gray-200 hover:bg-blue-50 cursor-pointer transition duration-200">
+                                <input type="radio" name="question${q.id}" value="${optIndex}" class="mr-3 text-blue-600">
+                                <span class="text-gray-700">${String.fromCharCode(65 + optIndex)}. ${option}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                `;
+                
+                container.appendChild(questionDiv);
+            });
+        }
+
+        function submitExam() {
+            // Collect answers
+            studentAnswers = {};
+            let answeredCount = 0;
+
+            questions.forEach(q => {
+                const selected = document.querySelector(`input[name="question${q.id}"]:checked`);
+                if (selected) {
+                    studentAnswers[q.id] = parseInt(selected.value);
+                    answeredCount++;
+                }
+            });
+
+            if (answeredCount < questions.length) {
+                if (!confirm(`คุณตอบไปแล้ว ${answeredCount} ข้อ จาก ${questions.length} ข้อ\nต้องการส่งข้อสอบหรือไม่?`)) {
+                    return;
+                }
+            }
+
+            // Calculate score
+            let score = 0;
+            questions.forEach(q => {
+                if (studentAnswers[q.id] === q.correct) {
+                    score++;
+                }
+            });
+
+            // Save to Firebase
+            const examResult = {
+                ...currentStudent,
+                answers: studentAnswers,
+                score: score,
+                totalQuestions: questions.length,
+                submitTime: new Date().toISOString(),
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+
+            database.ref('examResults').push(examResult)
+                .then(() => {
+                    showResult(score);
+                })
+                .catch((error) => {
+                    console.error('Error saving exam result:', error);
+                    alert('เกิดข้อผิดพลาดในการบันทึกผลสอบ');
+                });
+        }
+
+        function showResult(score) {
+            document.getElementById('finalScore').textContent = `${score}/${questions.length}`;
+            examInterface.classList.add('hidden');
+            resultModal.classList.remove('hidden');
+            resultModal.classList.add('flex');
+        }
+
+        function closeResult() {
+            resultModal.classList.add('hidden');
+            resultModal.classList.remove('flex');
+            
+            // Reset form
+            document.getElementById('studentName').value = '';
+            document.getElementById('studentId').value = '';
+            studentAnswers = {};
+            currentStudent = null;
+            
+            studentLogin.classList.remove('hidden');
+        }
+
+        function showDashboard() {
+            if (!isAdmin) return;
+
+            studentLogin.classList.add('hidden');
+            examInterface.classList.add('hidden');
+            adminDashboard.classList.remove('hidden');
+            
+            loadDashboardData();
+        }
+
+        function loadDashboardData() {
+            database.ref('examResults').once('value')
+                .then((snapshot) => {
+                    const results = [];
+                    snapshot.forEach((child) => {
+                        results.push({
+                            key: child.key,
+                            ...child.val()
+                        });
+                    });
+
+                    updateDashboardStats(results);
+                    updateResultsTable(results);
+                    updateDashboardAnalytics(results); // Add this line
+                })
+                .catch((error) => {
+                    console.error('Error loading dashboard data:', error);
+                });
+        }
+
+        function updateDashboardStats(results) {
+            const totalExaminees = results.length;
+            const scores = results.map(r => r.score);
+            const averageScore = totalExaminees > 0 ? (scores.reduce((a, b) => a + b, 0) / totalExaminees).toFixed(1) : 0;
+            const highestScore = totalExaminees > 0 ? Math.max(...scores) : 0;
+
+            document.getElementById('totalExaminees').textContent = totalExaminees;
+            document.getElementById('averageScore').textContent = averageScore;
+            document.getElementById('highestScore').textContent = highestScore;
+        }
+
+        function updateResultsTable(results) {
+            const tbody = document.getElementById('resultsTableBody');
+            tbody.innerHTML = '';
+
+            results.sort((a, b) => new Date(b.submitTime) - new Date(a.submitTime));
+
+            results.forEach(result => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50';
+                
+                const submitDate = new Date(result.submitTime).toLocaleString('th-TH');
+                const percentage = ((result.score / result.totalQuestions) * 100).toFixed(1);
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${result.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${result.studentId}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            percentage >= 80 ? 'bg-green-100 text-green-800' : 
+                            percentage >= 60 ? 'bg-yellow-100 text-yellow-800' : 
+                            'bg-red-100 text-red-800'
+                        }">
+                            ${result.score}/${result.totalQuestions} (${percentage}%)
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${submitDate}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-blue-600">
+                        <button onclick="showAnswerDetails('${result.key}')" class="hover:text-blue-800">ดูรายละเอียด</button>
+                    </td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+
+         window.showAnswerDetails = function(resultKey) {
+            database.ref(`examResults/${resultKey}`).once('value')
+                .then(snapshot => {
+                    const result = snapshot.val();
+                    if (!result) {
+                        alert('ไม่พบข้อมูลการสอบ');
+                        return;
+                    }
+
+                    let detailsHtml = `
+                        <div class="p-6 rounded-lg shadow-md mb-8">
+                            <h4 class="text-lg font-semibold text-gray-700 mb-4">ข้อมูลผู้สอบ</h4>
+                            <p class="text-gray-600"><strong>ชื่อ-นามสกุล:</strong> ${result.name}</p>
+                            <p class="text-gray-600"><strong>รหัสนักศึกษา:</strong> ${result.studentId}</p>
+                            <p class="text-gray-600"><strong>คะแนน:</strong> ${result.score}/${result.totalQuestions} (${((result.score / result.totalQuestions) * 100).toFixed(1)}%)</p>
+                            <p class="text-gray-600"><strong>เวลาที่ส่ง:</strong> ${new Date(result.submitTime).toLocaleString('th-TH')}</p>
+                        </div>
+                        <h4 class="text-lg font-semibold text-gray-700 mt-8 mb-4">รายละเอียดคำตอบ</h4>
+                    `;
+
+                    questions.forEach((question, index) => {
+                        const userAnswer = result.answers && result.answers[question.id];
+                        const isCorrect = userAnswer == question.correct;
+                        const userAnswerText = userAnswer !== undefined ? question.options[userAnswer] : 'ไม่ได้ตอบ';
+                        const correctAnswerText = question.options[question.correct];
+
+                        detailsHtml += `
+                            <div class="mb-6 p-5 rounded-lg border ${isCorrect ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}">
+                                <p class="mb-3 text-gray-800"><strong class="font-semibold">ข้อ ${index + 1}:</strong> ${question.question}</p>
+                                <div class="ml-4">
+                                    <p class="text-gray-700"><strong>คำตอบของคุณ:</strong> ${userAnswerText}</p>
+                                    <p class="text-gray-700"><strong>เฉลย:</strong> ${correctAnswerText}</p>
+                                    <p class="text-sm font-semibold ${isCorrect ? 'text-green-600' : 'text-red-600'}">ผลลัพธ์: ${isCorrect ? 'ถูกต้อง' : 'ไม่ถูกต้อง'}</p>
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    document.getElementById('answerDetailsContent').innerHTML = detailsHtml;
+                    document.getElementById('answerDetailsModal').classList.remove('hidden');
+                    document.getElementById('answerDetailsModal').classList.add('flex');
+                })
+                .catch(error => {
+                    console.error("Error fetching exam details:", error);
+                    alert('เกิดข้อผิดพลาดในการโหลดข้อมูล');
+                });
+        };
+
+        function closeAnswerDetailsModal() {
+            document.getElementById('answerDetailsModal').classList.add('hidden');
+            document.getElementById('answerDetailsModal').classList.remove('flex');
+        }
+
+        // Add to your existing JavaScript
+function updateDashboardAnalytics(results) {
+    updateScoreDistribution(results);
+    updateQuestionAnalysis(results);
+    updateDetailedStats(results);
+    updateTimeAnalysis(results);
+}
+
+function updateScoreDistribution(results) {
+    const scores = Array(11).fill(0); // 0-10 scores
+    results.forEach(result => {
+        scores[result.score]++;
+    });
+
+    const ctx = document.getElementById('scoreDistributionChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: Array.from({length: 11}, (_, i) => i),
+            datasets: [{
+                label: 'จำนวนผู้สอบ',
+                data: scores,
+                backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                borderColor: 'rgb(59, 130, 246)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1
+                    }
+                }
+            }
+        }
+    });
+}
+
+function updateQuestionAnalysis(results) {
+    const correctCounts = Array(questions.length).fill(0);
+    const totalAttempts = Array(questions.length).fill(0);
+
+    results.forEach(result => {
+        questions.forEach((q, idx) => {
+            if (result.answers && result.answers[q.id] !== undefined) {
+                totalAttempts[idx]++;
+                if (result.answers[q.id] === q.correct) {
+                    correctCounts[idx]++;
+                }
+            }
+        });
+    });
+
+    const correctRates = correctCounts.map((correct, idx) => 
+        totalAttempts[idx] ? (correct / totalAttempts[idx] * 100).toFixed(1) : 0
+    );
+
+    const ctx = document.getElementById('questionAnalysisChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: Array.from({length: questions.length}, (_, i) => `ข้อ ${i + 1}`),
+            datasets: [{
+                label: 'อัตราการตอบถูก (%)',
+                data: correctRates,
+                borderColor: 'rgb(34, 197, 94)',
+                backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
+            }
+        }
+    });
+}
+
+function updateDetailedStats(results) {
+    const today = new Date().toLocaleDateString();
+    const todayResults = results.filter(r => 
+        new Date(r.submitTime).toLocaleDateString() === today
+    );
+
+    const todayExams = todayResults.length;
+    const todayAverage = todayResults.length > 0 
+        ? (todayResults.reduce((sum, r) => sum + r.score, 0) / todayResults.length).toFixed(1)
+        : 0;
+
+    const passCount = results.filter(r => 
+        (r.score / r.totalQuestions) >= 0.6
+    ).length;
+    const passRate = results.length > 0 
+        ? ((passCount / results.length) * 100).toFixed(1)
+        : 0;
+
+    document.getElementById('todayExams').textContent = todayExams;
+    document.getElementById('todayAverage').textContent = todayAverage;
+    document.getElementById('passCount').textContent = passCount;
+    document.getElementById('passRate').textContent = `${passRate}%`;
+}
+
+    function updateTimeAnalysis(results) {
+        const hours = Array(24).fill(0);
+        results.forEach(result => {
+            const hour = new Date(result.submitTime).getHours();
+            hours[hour]++;
+        });
+
+        const ctx = document.getElementById('timeAnalysisChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: Array.from({length: 24}, (_, i) => `${i}:00`),
+                datasets: [{
+                    label: 'จำนวนผู้สอบ',
+                    data: hours,
+                    backgroundColor: 'rgba(99, 102, 241, 0.5)',
+                    borderColor: 'rgb(99, 102, 241)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Modify your existing loadDashboardData function
+    function loadDashboardData() {
+        database.ref('examResults').once('value')
+            .then((snapshot) => {
+                const results = [];
+                snapshot.forEach((child) => {
+                    results.push({
+                        key: child.key,
+                        ...child.val()
+                    });
+                });
+
+                updateDashboardStats(results);
+                updateResultsTable(results);
+                updateDashboardAnalytics(results); // Add this line
+            })
+            .catch((error) => {
+                console.error('Error loading dashboard data:', error);
+            });
+    }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            // Auto-focus on student name input
+            document.getElementById('studentName').focus();
+        });
+    </script>
+</body>
+</html>
